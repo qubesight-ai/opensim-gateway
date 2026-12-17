@@ -19,7 +19,7 @@ class AdbControlReceiverTest {
         doAnswer { update = it.getArgument(0); null }.`when`(f.runtime).applySettings(any() ?: { it })
         val args = mutableMapOf<String, Any>("op" to "provision", "server" to "new.invalid",
             "password" to "test-secret", "target" to "", "transport" to "TLS", "srtp" to "MANDATORY",
-            "port" to 5061, "audio_method" to 2, "call_access" to 1, "hold_sip" to false, "tls_verify" to false)
+            "port" to 5061, "audio_method" to 2, "call_access" to 1, "hold_sip" to false, "register" to false, "tls_verify" to false)
         f.receive(args)
         verify(f.pending, never()).finish()
 
@@ -30,7 +30,7 @@ class AdbControlReceiverTest {
             inboundTarget = "old-target", allowedPrefixes = "123", sipDebugLog = true)
         assertEquals(current.copy(server = "new.invalid", password = "test-secret", inboundTarget = "",
             sipTransport = "tls", srtp = "mandatory", port = 5061, audioMethod = 2, callAccess = 1,
-            holdSipWhenNotReady = false, tlsVerify = false), update!!(current))
+            sipRegister = false, holdSipWhenNotReady = false, tlsVerify = false), update!!(current))
 
         f.drain()
         verify(f.pending).setResult(1, "ok: settings snapshot", null)
@@ -45,7 +45,7 @@ class AdbControlReceiverTest {
             mapOf("audio_method" to -1), mapOf("audio_method" to 3),
             mapOf("call_access" to -1), mapOf("call_access" to 3),
             mapOf("password" to 123),
-            mapOf("hold_sip" to "false"), mapOf("passwrod" to "test-secret"),
+            mapOf("hold_sip" to "false"), mapOf("register" to "false"), mapOf("passwrod" to "test-secret"),
             mapOf("tls_verify" to "false"), mapOf("tls_ca" to 1), mapOf("tls_ca" to "test-secret"),
         )
         val invalid = invalidProvisionArgs.map {

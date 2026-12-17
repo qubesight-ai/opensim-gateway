@@ -59,6 +59,8 @@ data class PjsipConfig(
     val srtp: SrtpPolicy = SrtpPolicy.OPTIONAL,
     /** Only used with [SipTransport.TLS]. */
     val tls: TlsPolicy = TlsPolicy(),
+    /** When false, skips SIP REGISTER (direct INVITE-only mode for trunks like LiveKit SIP). */
+    val register: Boolean = true,
     val registerExpiresSec: Int = 300,
     val rtpPortStart: Int = 10000,
     val rtpPortCount: Int = 10000,
@@ -77,6 +79,7 @@ data class PjsipConfig(
     val registerRefreshMarginSec: Int get() = registerExpiresSec / 5
 
     override fun toString() = "PjsipConfig($username@$server:$port/${transport.id} srtp=${srtp.id}" +
+        (if (!register) " noRegister" else "") +
         (if (transport == SipTransport.TLS) " tls[$tls]" else "") + " local=$localPort)"
 }
 

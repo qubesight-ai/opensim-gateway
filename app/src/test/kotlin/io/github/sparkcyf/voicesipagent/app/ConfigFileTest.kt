@@ -14,7 +14,7 @@ class ConfigFileTest {
         takeover = false, keepDefaultDialer = true, muteEarpiece = false,
         server = "sip.example.org", port = 5061, sipTransport = "tls", srtp = "mandatory",
         tlsVerify = false, tlsCa = TEST_CERT_PEM,
-        sipDebugLog = true, holdSipWhenNotReady = false, username = "android-gw", password = "test-secret",
+        sipDebugLog = true, sipRegister = false, holdSipWhenNotReady = false, username = "android-gw", password = "test-secret",
         domain = "example.org", localSipPort = 5070, inboundTarget = "302", allowedPrefixes = "+1,00",
         busyPolicy = BusyPolicy.IGNORE, audioMethod = AudioMethod.LEGACY, callAccess = CallAccess.DIALER,
         sipStack = SipStack.BUILTIN, defaultSimSlot = 1, inboundExcludedSlots = setOf(1, 0),
@@ -32,7 +32,7 @@ class ConfigFileTest {
         assertFalse(text.contains("takeover"))
 
         val imported = ConfigFile.parse(text)
-        assertEquals(22, imported.keys.size)
+        assertEquals(23, imported.keys.size)
         // Takeover is the only setting the file leaves alone.
         assertEquals(full.copy(takeover = true), imported.applyTo(GatewaySettings(takeover = true)))
     }

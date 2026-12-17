@@ -539,7 +539,7 @@ class GatewayRuntime private constructor(context: Context) {
      */
     private fun sipHoldReason(problem: String?): String? {
         val s = settings
-        val d = sipGate.evaluate(active = gatewayEnabled && s.takeover && s.sipConfigured && s.holdSipWhenNotReady,
+        val d = sipGate.evaluate(active = gatewayEnabled && s.takeover && s.sipConfigured && s.sipRegister && s.holdSipWhenNotReady,
             ready = problem == null)
         scheduleSipHoldCheck(d.recheckAtMs)
         return if (d.hold) problem ?: "cellular side not ready" else null
@@ -755,6 +755,7 @@ class GatewayRuntime private constructor(context: Context) {
                         port = s.port,
                         transport = transport,
                         srtp = srtp,
+                        register = s.sipRegister,
                         tls = tlsPolicy(s).also { if (transport == SipTransport.TLS) pjsuaTls = it },
                         username = s.username,
                         password = s.password,

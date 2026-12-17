@@ -383,6 +383,10 @@ private fun SettingsSection(rt: GatewayRuntime, editor: SipSettingsDraft) = with
             srtp = it
         }
         TlsCertificateSettings(editor, enabled = !builtin && transport == SipTransport.TLS)
+        Toggle("Send SIP REGISTER", register, { register = it }, enabled = !builtin) {
+            if (register) "Registers with a SIP PBX/registrar (default)."
+            else "Direct INVITE-only mode (noRegister) for SIP trunks such as LiveKit SIP."
+        }
         Field("PBX host", server) { server = it }
         Field("PBX port", port, KeyboardType.Number, error = portValidationError) { port = it }
         Field("SIP domain (empty = PBX host)", domain) { domain = it }

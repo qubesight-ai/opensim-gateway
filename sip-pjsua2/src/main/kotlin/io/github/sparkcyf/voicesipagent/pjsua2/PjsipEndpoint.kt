@@ -70,7 +70,7 @@ class PjsipEndpoint(
     /** Starts asynchronously so native initialization and DNS cannot block gateway controls. */
     fun start() {
         if (stopped || workerFailed.get()) return
-        setStatus(EndpointStatus(false, "registering"))
+        setStatus(EndpointStatus(false, if (config.register) "registering" else "starting (noRegister)"))
         startup.execute {
             if (stopped) return@execute
             try {
@@ -130,12 +130,14 @@ class PjsipEndpoint(
                 account?.let { acc ->
                     // Registration may still be pending. Wait for an accepted unregister before a
                     // successor reuses the same Contact, or a late unregister could remove its binding.
-                    runCatching {
-                        acc.setRegistration(false)
-                        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(1500)
-                        while (!unregistered && System.nanoTime() < deadline) PjsuaLib.ep.libHandleEvents(20)
-                        if (!unregistered) log.warn("SIP unregister wait timed out; continuing cleanup")
-                    }.onFailure { log.warn("SIP unregister failed", it) }
+                    if (config.register) {
+                        runCatching {
+                            acc.setRegistration(false)
+                            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(1500)
+                            while (!unregistered && System.nanoTime() < deadline) PjsuaLib.ep.libHandleEvents(20)
+                            if (!unregistered) log.warn("SIP unregister wait timed out; continuing cleanup")
+                        }.onFailure { log.warn("SIP unregister failed", it) }
+                    }
                     // shutdown() detaches from pjsua; the Java wrapper must be freed explicitly.
                     runCatching { acc.shutdown() }.onFailure { log.warn("account shutdown failed", it) }
                     try {
@@ -184,7 +186,7 @@ class PjsipEndpoint(
         PjsuaLib.handleIpChange()
         // pjsua's IP change handling skips an account whose last REGISTER failed permanently
         // (e.g. 401/403 from an ACL on the previous network): retry it now instead of waiting.
-        PjsuaLib.tryPost { if (regRetry != null) reregister() }
+        if (config.register) PjsuaLib.tryPost { if (regRetry != null) reregister() }
     }
 
     private fun createAccount() {
@@ -197,13 +199,17 @@ class PjsipEndpoint(
         val tid = PjsuaLib.transport(config.transport, config.localPort, config.tls)
         val ac = AccountConfig()
         ac.idUri = aor
-        ac.regConfig.apply {
-            registrarUri = "sip:$hostPort$transportParam"
-            timeoutSec = config.registerExpiresSec.toLong()
-            // pjsip subtracts this from the granted lifetime (see onRegState for very short grants).
-            delayBeforeRefreshSec = config.registerRefreshMarginSec.toLong()
-            retryIntervalSec = 30
-            firstRetryIntervalSec = 5
+        if (config.register) {
+            ac.regConfig.apply {
+                registrarUri = "sip:$hostPort$transportParam"
+                timeoutSec = config.registerExpiresSec.toLong()
+                // pjsip subtracts this from the granted lifetime (see onRegState for very short grants).
+                delayBeforeRefreshSec = config.registerRefreshMarginSec.toLong()
+                retryIntervalSec = 30
+                firstRetryIntervalSec = 5
+            }
+        } else {
+            ac.regConfig.registrarUri = ""
         }
         ac.sipConfig.apply {
             authCreds.add(AuthCredInfo("digest", "*", config.authUsername, 0, config.password))
@@ -227,6 +233,9 @@ class PjsipEndpoint(
         acc.create(ac, true)
         ac.delete()
         account = acc
+        if (!config.register) {
+            setStatus(EndpointStatus(true, "direct (pjsua2, noRegister)"))
+        }
     }
 
     // ------------------------------------------------------------ CallEndpoint
@@ -271,7 +280,7 @@ class PjsipEndpoint(
     // ------------------------------------------------------------ pjsua callbacks
 
     private fun onRegState(prm: OnRegStateParam) {
-        if (workerFailed.get()) return
+        if (workerFailed.get() || !config.register) return
         if (stopped) {
             if (prm.code / 100 == 2 && prm.expiration == 0L) unregistered = true
             return

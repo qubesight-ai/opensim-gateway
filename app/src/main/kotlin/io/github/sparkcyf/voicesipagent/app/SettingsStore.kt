@@ -35,6 +35,8 @@ data class GatewaySettings(
     val tlsCa: String = "",
     /** pjsip info-level logging (development); errors/warnings are always logged. */
     val sipDebugLog: Boolean = false,
+    /** Send SIP REGISTER; set false for INVITE-only trunks (e.g. LiveKit SIP) with pjsua2. */
+    val sipRegister: Boolean = true,
     /** Keep the SIP account unregistered while the cellular side is not ready, so the PBX can fail over. */
     val holdSipWhenNotReady: Boolean = true,
     val username: String = "",
@@ -58,7 +60,7 @@ data class GatewaySettings(
     val sipConfigured: Boolean get() = server.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
 
     override fun toString() =
-        "GatewaySettings(takeover=$takeover muteEarpiece=$muteEarpiece stack=$sipStack server=$server:$port/$sipTransport srtp=$srtp tlsVerify=$tlsVerify tlsCa=${TlsCertificates.label(tlsCa)} holdSip=$holdSipWhenNotReady user=$username target=$inboundTarget)"
+        "GatewaySettings(takeover=$takeover muteEarpiece=$muteEarpiece stack=$sipStack server=$server:$port/$sipTransport srtp=$srtp tlsVerify=$tlsVerify tlsCa=${TlsCertificates.label(tlsCa)} register=$sipRegister holdSip=$holdSipWhenNotReady user=$username target=$inboundTarget)"
 }
 
 enum class SipStack(val id: String) {
@@ -89,6 +91,7 @@ class SettingsStore(context: Context) {
         tlsVerify = prefs.getBoolean("tls_verify", true),
         tlsCa = prefs.getString("tls_ca", "")!!,
         sipDebugLog = prefs.getBoolean("sip_debug_log", false),
+        sipRegister = prefs.getBoolean("sip_register", true),
         holdSipWhenNotReady = prefs.getBoolean("hold_sip_when_not_ready", true),
         username = prefs.getString("username", "")!!,
         password = prefs.getString("password_sealed", null)?.let(::unseal).orEmpty(),
@@ -117,6 +120,7 @@ class SettingsStore(context: Context) {
             .putBoolean("tls_verify", s.tlsVerify)
             .putString("tls_ca", s.tlsCa)
             .putBoolean("sip_debug_log", s.sipDebugLog)
+            .putBoolean("sip_register", s.sipRegister)
             .putBoolean("hold_sip_when_not_ready", s.holdSipWhenNotReady)
             .putString("username", s.username.trim())
             .putString("password_sealed", seal(s.password))

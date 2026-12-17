@@ -58,6 +58,7 @@ internal class PjsipCall(
         if (display != null) prm.txOption.localUri = "\"$display\" <${owner.aor}>"
         caller.number?.let { n ->
             prm.txOption.headers.add(SipHeader().apply { hName = "P-Asserted-Identity"; hValue = "<${owner.uriFor(n)}>" })
+            prm.txOption.headers.add(SipHeader().apply { hName = "X-Caller-Number"; hValue = n })
         }
         line?.let { slot ->
             prm.txOption.headers.add(SipHeader().apply { hName = Invite.LINE_HEADER; hValue = slot.toString() })

@@ -169,6 +169,7 @@ object ConfigFile {
             string("user", { it.username }, { copy(username = it) }),
             string("password", { it.password }, { copy(password = it) }, secret = true),
             port("localPort", { it.localSipPort }, { copy(localSipPort = it) }),
+            bool("register", { it.sipRegister }, { copy(sipRegister = it) }),
             bool("holdWhenNotReady", { it.holdSipWhenNotReady }, { copy(holdSipWhenNotReady = it) }),
             bool("debugLog", { it.sipDebugLog }, { copy(sipDebugLog = it) }),
         ),
