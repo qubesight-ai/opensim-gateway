@@ -10,6 +10,7 @@ import io.github.sparkcyf.voicesipagent.voice.LegDirection
 import io.github.sparkcyf.voicesipagent.voice.LegState
 import io.github.sparkcyf.voicesipagent.voice.Party
 import java.util.ArrayDeque
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -36,6 +37,7 @@ class CellularLeg internal constructor(
     private val audio = AudioLease { endpoint.log("cell $id audio close failed: ${it.javaClass.simpleName}") }
     internal val stopping: Boolean get() = hangupRequested != null || state == LegState.ENDED
     private var audioAttempt = 0
+    @Volatile private var hardwareMuteUnlatched = false
     private val dtmfQueue = ArrayDeque<Pair<Char, Int>>()
     private var dtmfPlaying = false
 
@@ -75,12 +77,17 @@ class CellularLeg internal constructor(
                 if (transition(LegState.CONNECTED)) {
                     endpoint.log("cell $id active")
                     if (!endpoint.canTap(this)) return abortAudio("call no longer eligible")
-                    try {
-                        check(endpoint.acquireMute(this)) { "microphone mute state unavailable" }
-                    } catch (e: Exception) {
-                        return abortAudio("microphone mute failed: ${e.javaClass.simpleName}")
+                    val muteMode = endpoint.micMuteMode()
+                    if (muteMode == MicMuteMode.OFF) {
+                        endpoint.log("cell $id mic mute skipped (mode=off)")
+                    } else {
+                        try {
+                            check(endpoint.acquireMute(this)) { "microphone mute state unavailable" }
+                        } catch (e: Exception) {
+                            return abortAudio("microphone mute failed: ${e.javaClass.simpleName}")
+                        }
                     }
-                    openAudio(audio.begin())
+                    openAudio(audio.begin(), muteMode)
                 }
             }
             Call.STATE_HOLDING -> if (state == LegState.CONNECTED) abortAudio("gateway call put on hold")
@@ -91,12 +98,26 @@ class CellularLeg internal constructor(
         }
     }
 
-    private fun openAudio(ticket: AudioLease.Ticket) {
+    private fun openAudio(ticket: AudioLease.Ticket, muteMode: MicMuteMode) {
         if (!audio.isCurrent(ticket) || !endpoint.canTap(this)) return
         val opener = endpoint.audioOpener
         endpoint.audioExecutor.execute {
             if (!audio.isCurrent(ticket)) return@execute
             try {
+                if (muteMode == MicMuteMode.HARDWARE && !hardwareMuteUnlatched) {
+                    opener.unlatchHardwareMicMute {
+                        val latch = CountDownLatch(1)
+                        val posted = main.post {
+                            try {
+                                if (!stopping) endpoint.releaseMute(this)
+                            } finally {
+                                latch.countDown()
+                            }
+                        }
+                        if (posted) latch.await(800, TimeUnit.MILLISECONDS)
+                    }
+                    hardwareMuteUnlatched = true
+                }
                 val h = opener.open { reason -> main.post { onAudioLost(ticket, reason) } }
                 main.post {
                     if (state == LegState.CONNECTED && endpoint.canTap(this)) {
@@ -115,7 +136,7 @@ class CellularLeg internal constructor(
                     if (state == LegState.CONNECTED && ++audioAttempt < 5) {
                         endpoint.log("cell $id audio open failed (${e.message}); retry $audioAttempt")
                         later(300L * audioAttempt) {
-                            if (audio.isCurrent(ticket) && endpoint.canTap(this)) openAudio(audio.begin())
+                            if (audio.isCurrent(ticket) && endpoint.canTap(this)) openAudio(audio.begin(), muteMode)
                         }
                     } else if (state == LegState.CONNECTED) {
                         endpoint.log("cell $id audio unavailable: ${e.message}")

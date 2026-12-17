@@ -4,6 +4,7 @@ import io.github.sparkcyf.voicesipagent.gateway.BusyPolicy
 import io.github.sparkcyf.voicesipagent.privileged.AudioMethod
 import io.github.sparkcyf.voicesipagent.privileged.CallAccess
 import io.github.sparkcyf.voicesipagent.telephony.DefaultSim
+import io.github.sparkcyf.voicesipagent.telephony.MicMuteMode
 import java.io.ByteArrayInputStream
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -11,7 +12,7 @@ import org.junit.Test
 
 class ConfigFileTest {
     private val full = GatewaySettings(
-        takeover = false, keepDefaultDialer = true, muteEarpiece = false,
+        takeover = false, keepDefaultDialer = true, muteEarpiece = false, micMuteMode = MicMuteMode.HARDWARE,
         server = "sip.example.org", port = 5061, sipTransport = "tls", srtp = "mandatory",
         tlsVerify = false, tlsCa = TEST_CERT_PEM,
         sipDebugLog = true, sipRegister = false, holdSipWhenNotReady = false, username = "android-gw", password = "test-secret",
@@ -32,7 +33,7 @@ class ConfigFileTest {
         assertFalse(text.contains("takeover"))
 
         val imported = ConfigFile.parse(text)
-        assertEquals(23, imported.keys.size)
+        assertEquals(24, imported.keys.size)
         // Takeover is the only setting the file leaves alone.
         assertEquals(full.copy(takeover = true), imported.applyTo(GatewaySettings(takeover = true)))
     }

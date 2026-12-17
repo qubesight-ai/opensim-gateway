@@ -35,6 +35,7 @@ import io.github.sparkcyf.voicesipagent.sip.SipLog
 import io.github.sparkcyf.voicesipagent.sip.SipUserAgent
 import io.github.sparkcyf.voicesipagent.telephony.CellularEndpoint
 import io.github.sparkcyf.voicesipagent.telephony.DefaultSim
+import io.github.sparkcyf.voicesipagent.telephony.MicMuteMode
 import io.github.sparkcyf.voicesipagent.telephony.SimSlot
 import io.github.sparkcyf.voicesipagent.telephony.CallSnapshot
 import io.github.sparkcyf.voicesipagent.telephony.GatewayInCallService
@@ -147,6 +148,7 @@ class GatewayRuntime private constructor(context: Context) {
         logger = { AppLog.i(it) },
         defaultSlot = { settings.defaultSimSlot },
         inboundExcluded = { settings.inboundExcludedSlots },
+        micMuteMode = { settings.micMuteMode },
     )
     /** [SipUserAgent] or [PjsipEndpoint], per [GatewaySettings.sipStack]. */
     private var sip: CallEndpoint? = null
@@ -982,6 +984,13 @@ class GatewayRuntime private constructor(context: Context) {
         AppLog.i("earpiece mute ${if (on) "on" else "off"} (from next call)")
     }
 
+    /** Read at each call activation, so no restart is needed. */
+    fun setMicMuteMode(mode: MicMuteMode) = worker.execute {
+        settingsStore.save(settings.copy(micMuteMode = mode).also { _settings.value = it })
+        pendingSettings = pendingSettings?.copy(micMuteMode = mode)
+        AppLog.i("mic mute mode ${mode.id} (from next call)")
+    }
+
     /** Outbound SIM for PBX calls without X-VSA-SIMSLOT; read at each placement, so no restart is needed. */
     fun setDefaultSimSlot(slot: Int) = worker.execute {
         require(DefaultSim.isValid(slot)) { "invalid default SIM $slot" }
@@ -1085,7 +1094,7 @@ class GatewayRuntime private constructor(context: Context) {
             " sip=${if (h.sip.ready) "ready" else "down"} (${h.sip.detail}) stack=${settings.sipStack.id}" +
             " shizuku=${h.shizuku} audio_method=${settings.audioMethod}:${audioMethodName(settings.audioMethod)}" +
             " audioReady=${h.audioReady} tap=${if (audio.active) audio.backend else "idle"}" +
-            " earpiece_mute=${onOff(settings.muteEarpiece)} loopback=${onOff(h.loopbackTest)}" +
+            " earpiece_mute=${onOff(settings.muteEarpiece)} mic_mute=${settings.micMuteMode.id} loopback=${onOff(h.loopbackTest)}" +
             " sims=${h.sims.joinToString(",").ifEmpty { "none" }} default_sim=${defaultSimLabel(h)}" +
             " inbound_off=${inboundOffLabel(settings)}" +
             " calls=${h.calls.summary}" + (if (h.settingsPending) " settingsPending" else "")
@@ -1103,7 +1112,7 @@ class GatewayRuntime private constructor(context: Context) {
             " password=${if (s.password.isEmpty()) "unset" else "set"} target=${s.inboundTarget.ifEmpty { "(user)" }}" +
             " prefixes=${s.allowedPrefixes.ifEmpty { "(any)" }}" +
             " audio_method=${s.audioMethod}:${audioMethodName(s.audioMethod)} call_access=${s.callAccess}" +
-            " earpiece_mute=${onOff(s.muteEarpiece)} hold_sip=${onOff(s.holdSipWhenNotReady)} sip_debug=${onOff(s.sipDebugLog)}" +
+            " earpiece_mute=${onOff(s.muteEarpiece)} mic_mute=${s.micMuteMode.id} hold_sip=${onOff(s.holdSipWhenNotReady)} sip_debug=${onOff(s.sipDebugLog)}" +
             " default_sim=${DefaultSim.id(s.defaultSimSlot)} inbound_off=${inboundOffLabel(s)}" +
             (if (pendingSettings != null) " (applies after current calls end)" else "")
     }

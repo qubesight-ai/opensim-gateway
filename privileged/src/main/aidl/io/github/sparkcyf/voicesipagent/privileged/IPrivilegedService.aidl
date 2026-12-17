@@ -63,4 +63,19 @@ interface IPrivilegedService {
      * previously stopped direct capture on this device. Kept for the helper process lifetime.
      */
     void setDirectOutputMuteBlocked(boolean blocked) = 13;
+
+    /**
+     * Waits briefly for mic mute in MODE_IN_CALL and enters MODE_CALL_REDIRECT (5) so Telecom
+     * setMuted(false) clears HAL mic_mute without unmuting hardware uplink mute (e.g. VBC_UL_MUTE).
+     * Returns 5 when held, current audio mode if not in MODE_IN_CALL, -2 if mic was not muted,
+     * or -3 if MODE_CALL_REDIRECT is unsupported (< API 33).
+     */
+    int prepareHardwareMicMuteUnlatch() = 14;
+
+    /**
+     * Waits up to [waitUnmutedMs] for AudioManager.isMicrophoneMute() to become false, then
+     * withdraws our MODE_CALL_REDIRECT hold so AudioService returns to Telecom's MODE_IN_CALL.
+     * Returns observed audio mode after withdrawal.
+     */
+    int finishHardwareMicMuteUnlatch(int waitUnmutedMs) = 15;
 }

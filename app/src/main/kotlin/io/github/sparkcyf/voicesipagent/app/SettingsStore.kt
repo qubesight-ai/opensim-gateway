@@ -10,6 +10,7 @@ import io.github.sparkcyf.voicesipagent.pjsua2.TlsCertificates
 import io.github.sparkcyf.voicesipagent.privileged.AudioMethod
 import io.github.sparkcyf.voicesipagent.privileged.CallAccess
 import io.github.sparkcyf.voicesipagent.telephony.DefaultSim
+import io.github.sparkcyf.voicesipagent.telephony.MicMuteMode
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -23,6 +24,8 @@ data class GatewaySettings(
     val keepDefaultDialer: Boolean = false,
     /** Mute local call output while bridged. Telecom manages microphone mute independently. */
     val muteEarpiece: Boolean = true,
+    /** How the physical handset microphone is muted during bridged calls (telecom | hardware | off). */
+    val micMuteMode: MicMuteMode = MicMuteMode.TELECOM,
     val server: String = "",
     val port: Int = 5060,
     /** udp | tcp | tls; the built-in stack only supports udp. */
@@ -60,7 +63,7 @@ data class GatewaySettings(
     val sipConfigured: Boolean get() = server.isNotBlank() && username.isNotBlank() && password.isNotEmpty()
 
     override fun toString() =
-        "GatewaySettings(takeover=$takeover muteEarpiece=$muteEarpiece stack=$sipStack server=$server:$port/$sipTransport srtp=$srtp tlsVerify=$tlsVerify tlsCa=${TlsCertificates.label(tlsCa)} register=$sipRegister holdSip=$holdSipWhenNotReady user=$username target=$inboundTarget)"
+        "GatewaySettings(takeover=$takeover muteEarpiece=$muteEarpiece micMute=${micMuteMode.id} stack=$sipStack server=$server:$port/$sipTransport srtp=$srtp tlsVerify=$tlsVerify tlsCa=${TlsCertificates.label(tlsCa)} register=$sipRegister holdSip=$holdSipWhenNotReady user=$username target=$inboundTarget)"
 }
 
 enum class SipStack(val id: String) {
@@ -84,6 +87,7 @@ class SettingsStore(context: Context) {
         takeover = prefs.getBoolean("takeover", true),
         keepDefaultDialer = prefs.getBoolean("keep_default_dialer", false),
         muteEarpiece = prefs.getBoolean("mute_earpiece", true),
+        micMuteMode = MicMuteMode.of(prefs.getString("mic_mute_mode", null)) ?: MicMuteMode.TELECOM,
         server = prefs.getString("server", "")!!,
         port = prefs.getInt("port", 5060),
         sipTransport = prefs.getString("sip_transport", "udp")!!,
@@ -113,6 +117,7 @@ class SettingsStore(context: Context) {
             .putBoolean("takeover", s.takeover)
             .putBoolean("keep_default_dialer", s.keepDefaultDialer)
             .putBoolean("mute_earpiece", s.muteEarpiece)
+            .putString("mic_mute_mode", s.micMuteMode.id)
             .putString("server", s.server.trim())
             .putInt("port", s.port)
             .putString("sip_transport", s.sipTransport.trim().lowercase())

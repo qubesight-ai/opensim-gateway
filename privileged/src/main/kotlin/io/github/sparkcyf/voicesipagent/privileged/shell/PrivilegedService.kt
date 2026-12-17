@@ -259,6 +259,50 @@ class PrivilegedService(context: Context) : IPrivilegedService.Stub() {
         directMuteBlocked = blocked
     }
 
+    @Synchronized
+    override fun prepareHardwareMicMuteUnlatch(): Int {
+        enforceCaller()
+        if (Build.VERSION.SDK_INT < 33) return -3
+        return asHelper {
+            val current = audioManager.mode
+            if (current != AudioManager.MODE_IN_CALL) return@asHelper current
+            val end = SystemClock.elapsedRealtime() + 600
+            while (!audioManager.isMicrophoneMute && SystemClock.elapsedRealtime() < end) {
+                SystemClock.sleep(30)
+            }
+            if (!audioManager.isMicrophoneMute) return@asHelper -2
+            // Brief settle so HAL voice_start_call / platform_set_mic_mute finishes latching VBC_UL_MUTE.
+            SystemClock.sleep(80)
+            @SuppressLint("WrongConstant")
+            audioManager.mode = LocalOutputMute.MODE_CALL_REDIRECT
+            awaitMode(LocalOutputMute.MODE_CALL_REDIRECT)
+        }
+    }
+
+    @Synchronized
+    override fun finishHardwareMicMuteUnlatch(waitUnmutedMs: Int): Int {
+        enforceCaller()
+        return asHelper {
+            try {
+                if (waitUnmutedMs > 0) {
+                    val end = SystemClock.elapsedRealtime() + waitUnmutedMs
+                    while (audioManager.isMicrophoneMute && SystemClock.elapsedRealtime() < end) {
+                        SystemClock.sleep(30)
+                    }
+                }
+            } finally {
+                audioManager.mode = AudioManager.MODE_NORMAL
+            }
+            val end = SystemClock.elapsedRealtime() + 600
+            var m = audioManager.mode
+            while (m == LocalOutputMute.MODE_CALL_REDIRECT && SystemClock.elapsedRealtime() < end) {
+                SystemClock.sleep(30)
+                m = audioManager.mode
+            }
+            m
+        }
+    }
+
     private inline fun <T> asHelper(block: () -> T): T {
         val token = Binder.clearCallingIdentity()
         return try { block() } finally { Binder.restoreCallingIdentity(token) }

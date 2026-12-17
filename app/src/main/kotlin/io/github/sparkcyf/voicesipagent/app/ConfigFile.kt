@@ -8,6 +8,7 @@ import io.github.sparkcyf.voicesipagent.pjsua2.TlsCertificates
 import io.github.sparkcyf.voicesipagent.privileged.AudioMethod
 import io.github.sparkcyf.voicesipagent.privileged.CallAccess
 import io.github.sparkcyf.voicesipagent.telephony.DefaultSim
+import io.github.sparkcyf.voicesipagent.telephony.MicMuteMode
 import java.io.InputStream
 import org.json.JSONArray
 import org.json.JSONException
@@ -206,6 +207,8 @@ object ConfigFile {
             choice("callAccess", { it.callAccess }, { copy(callAccess = it) },
                 mapOf(CallAccess.AUTO to "auto", CallAccess.COMPANION to "companion", CallAccess.DIALER to "dialer")),
             bool("muteEarpiece", { it.muteEarpiece }, { copy(muteEarpiece = it) }),
+            choice("micMuteMode", { it.micMuteMode }, { copy(micMuteMode = it) },
+                mapOf(MicMuteMode.TELECOM to "telecom", MicMuteMode.HARDWARE to "hardware", MicMuteMode.OFF to "off")),
             bool("keepDefaultDialer", { it.keepDefaultDialer }, { copy(keepDefaultDialer = it) }),
         ),
     )

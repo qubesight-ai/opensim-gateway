@@ -48,6 +48,8 @@ class CellularEndpoint(
     private val defaultSlot: () -> Int = { DefaultSim.SYSTEM },
     /** Slots whose incoming calls stay with the phone app; read at each incoming call. */
     private val inboundExcluded: () -> Set<Int> = { emptySet() },
+    /** How the handset microphone is muted during bridged calls; read at call activation. */
+    internal val micMuteMode: () -> MicMuteMode = { MicMuteMode.TELECOM },
 ) : CallEndpoint {
     override val name = "cellular"
 

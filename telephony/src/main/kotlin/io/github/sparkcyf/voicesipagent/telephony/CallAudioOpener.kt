@@ -16,4 +16,10 @@ interface CallAudioHandle {
 fun interface CallAudioOpener {
     /** Throws if audio is unavailable; [onLost] fires if the tap dies mid-call. */
     fun open(onLost: (String) -> Unit): CallAudioHandle
+
+    /**
+     * Unlatches global HAL mic_mute while keeping hardware uplink mic mute active.
+     * Called on the audio executor after Telecom setMuted(true) and before [open].
+     */
+    fun unlatchHardwareMicMute(releaseTelecomMute: () -> Unit) {}
 }

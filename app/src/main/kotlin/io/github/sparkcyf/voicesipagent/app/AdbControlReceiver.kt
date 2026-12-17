@@ -9,6 +9,7 @@ import io.github.sparkcyf.voicesipagent.pjsua2.SipTransport
 import io.github.sparkcyf.voicesipagent.pjsua2.SrtpPolicy
 import io.github.sparkcyf.voicesipagent.pjsua2.TlsCertificates
 import io.github.sparkcyf.voicesipagent.telephony.DefaultSim
+import io.github.sparkcyf.voicesipagent.telephony.MicMuteMode
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -83,8 +84,9 @@ class AdbControlReceiver : BroadcastReceiver() {
             "sip-stack" -> setOf("stack")
             "default-sim" -> setOf("sim")
             "sim-inbound" -> setOf("slot", "on")
+            "mic-mute" -> setOf("mode")
             "provision" -> setOf("server", "port", "transport", "srtp", "tls_verify", "tls_ca", "user", "password", "domain",
-                "target", "prefixes", "audio_method", "call_access", "hold_sip", "register")
+                "target", "prefixes", "audio_method", "call_access", "hold_sip", "register", "mic_mute")
             "import", "export" -> setOf("path")
             else -> invalid("unknown op; see README adb control")
         }
@@ -138,6 +140,15 @@ class AdbControlReceiver : BroadcastReceiver() {
                 }
                 action
             }
+            "mic-mute" -> {
+                val mode = MicMuteMode.of(intent.argument<String>("mode"))
+                    ?: invalid("mic-mute needs --es mode telecom|hardware|off")
+                val action: (GatewayRuntime) -> (() -> String) = { rt ->
+                    rt.setMicMuteMode(mode)
+                    rt::settingsLine
+                }
+                action
+            }
             "provision" -> {
                 val server = intent.argument<String>("server")
                 val port = intent.argument<Int>("port")
@@ -168,6 +179,9 @@ class AdbControlReceiver : BroadcastReceiver() {
                 val callAccess = intent.argument<Int>("call_access")
                 val holdSip = intent.argument<Boolean>("hold_sip")
                 val register = intent.argument<Boolean>("register")
+                val micMute = intent.argument<String>("mic_mute")?.let {
+                    MicMuteMode.of(it) ?: invalid("mic_mute must be telecom|hardware|off")
+                }
                 if (port != null && port !in 1..65535) invalid("port must be 1..65535")
                 if (audioMethod != null && audioMethod !in 0..2) invalid("audio_method must be 0|1|2")
                 if (callAccess != null && callAccess !in 0..2) invalid("call_access must be 0|1|2")
@@ -183,6 +197,7 @@ class AdbControlReceiver : BroadcastReceiver() {
                             audioMethod = audioMethod ?: cur.audioMethod, callAccess = callAccess ?: cur.callAccess,
                             sipRegister = register ?: cur.sipRegister,
                             holdSipWhenNotReady = holdSip ?: cur.holdSipWhenNotReady,
+                            micMuteMode = micMute ?: cur.micMuteMode,
                         )
                     }
                     rt::settingsLine

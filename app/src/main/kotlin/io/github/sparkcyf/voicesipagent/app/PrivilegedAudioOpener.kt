@@ -105,6 +105,30 @@ class PrivilegedAudioOpener(
             restoreDetail = if (uncertain) "Local playback restoration could not be confirmed." else previous.restoreDetail))
     }
 
+    override fun unlatchHardwareMicMute(releaseTelecomMute: () -> Unit): Unit = synchronized(lock) {
+        val svc = shizuku.service ?: error("privileged service not connected (${shizuku.state})")
+        val heldMode = svc.prepareHardwareMicMuteUnlatch()
+        when (heldMode) {
+            5 -> {
+                var restoredMode = -1
+                try {
+                    releaseTelecomMute()
+                } finally {
+                    restoredMode = runCatching { svc.finishHardwareMicMuteUnlatch(600) }.getOrDefault(-1)
+                }
+                runCatching { AppLog.i("hardware mic mute: unlatched global mic_mute in mode=5; restored mode=$restoredMode") }
+            }
+            -2 -> runCatching { AppLog.i("hardware mic mute: skipped (mic not muted in MODE_IN_CALL)") }
+            -3 -> runCatching { AppLog.w("hardware mic mute: MODE_CALL_REDIRECT unsupported on this Android version") }
+            else -> {
+                // If AudioService already entered MODE_CALL_REDIRECT or is still transitioning from
+                // MODE_RINGTONE -> MODE_IN_CALL, fail so CellularLeg retries once MODE_IN_CALL settles.
+                error("not in a cellular call: audio mode=$heldMode")
+            }
+        }
+        Unit
+    }
+
     override fun open(onLost: (String) -> Unit): CallAudioHandle = synchronized(lock) {
         val svc = shizuku.service ?: error("privileged service not connected (${shizuku.state})")
         val pcm = format()

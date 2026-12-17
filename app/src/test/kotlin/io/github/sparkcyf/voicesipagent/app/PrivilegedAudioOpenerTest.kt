@@ -38,6 +38,32 @@ class PrivilegedAudioOpenerTest {
     }
     @After fun teardown() { try { drainCleanup() } finally { log.close() } }
 
+    @Test fun unlatchHardwareMicMuteEntersRedirectReleasesAndRestores() {
+        doReturn(5).`when`(service).prepareHardwareMicMuteUnlatch()
+        doReturn(2).`when`(service).finishHardwareMicMuteUnlatch(600)
+        var released = false
+        val opener = PrivilegedAudioOpener(connector, { AudioMethod.LEGACY }, { true }, { PcmFormat.WIDEBAND },
+            cleanupExecutor = queuedCleanup, createPort = { _, _, _ -> port })
+        opener.unlatchHardwareMicMute { released = true }
+        assertTrue(released)
+        val order = inOrder(service)
+        order.verify(service).prepareHardwareMicMuteUnlatch()
+        order.verify(service).finishHardwareMicMuteUnlatch(600)
+    }
+
+    @Test fun unlatchHardwareMicMuteRetriesWhenNotInCallMode() {
+        doReturn(1).`when`(service).prepareHardwareMicMuteUnlatch()
+        val opener = PrivilegedAudioOpener(connector, { AudioMethod.LEGACY }, { true }, { PcmFormat.WIDEBAND },
+            cleanupExecutor = queuedCleanup, createPort = { _, _, _ -> port })
+        try {
+            opener.unlatchHardwareMicMute { fail("should not release mute outside MODE_IN_CALL") }
+            fail("expected IllegalStateException")
+        } catch (e: IllegalStateException) {
+            assertTrue(e.message.orEmpty().contains("audio mode=1"))
+        }
+        verify(service, never()).finishHardwareMicMuteUnlatch(anyInt())
+    }
+
     private fun drainCleanup() { while (cleanupTasks.isNotEmpty()) cleanupTasks.removeFirst().run() }
 
     private fun opener(mute: Boolean = false,
