@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.sparkcyf.voicesipagent"
         minSdk = 30
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.4.4"
+        versionCode = 11
+        versionName = "0.1.0-alpha"
         // Filter all transitive JNI libraries as well as PJSIP's own module outputs.
         ndk {
             //abiFilters += listOf("arm64-v8a", "x86_64")

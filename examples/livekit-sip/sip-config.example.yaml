@@ -1,0 +1,32 @@
+# Sanitized example configuration for self-hosted livekit/sip
+# Replace all CHANGE_ME_* values and domain/certificate paths before deploying.
+# Keep port 5060 closed externally; expose ONLY 5061/tcp (SIP TLS) and 10000-20000/udp (SRTP).
+
+api_key: CHANGE_ME_LIVEKIT_API_KEY
+api_secret: CHANGE_ME_LIVEKIT_API_SECRET
+ws_url: ws://127.0.0.1:7880
+
+redis:
+  address: 127.0.0.1:6379
+  password: CHANGE_ME_REDIS_PASSWORD
+
+sip_port: 5060
+sip_port_listen: 5060
+rtp_port: 10000-20000
+use_external_ip: true
+sip_hostname: sip.example.com
+
+tls:
+  port: 5061
+  min_version: tls1.2
+  certs:
+    - cert_file: /certs/sip.example.com.crt
+      key_file: /certs/sip.example.com.key
+
+# Single-SIM gateway hardening & consumer NAT compatibility
+max_active_calls: 1
+symmetric_rtp: true
+ignore_local_addr_in_sdp: true
+enable_jitter_buffer: true
+logging:
+  level: info

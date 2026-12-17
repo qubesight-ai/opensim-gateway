@@ -26,3 +26,13 @@ sip-pjsua2/src/.generated-stage.*/
 .vscode/
 .DS_Store
 .kotlin/
+
+# Signing keystores, certificates, and environment files â€” never commit
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.crt
+.env
+*.env

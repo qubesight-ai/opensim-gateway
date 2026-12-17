@@ -1,4 +1,18 @@
-# Third-party notices
+# Third-party notices and upstream attribution
+
+**OpenSIM Gateway** is a fork of [sparkcyf/android-voice-sip-agent](https://github.com/sparkcyf/android-voice-sip-agent)
+(`v0.4.4`, commit `eb9850c`, Copyright Â© 2026 sparkcyf), licensed under the **GNU General Public License v2.0 or later**
+with an **Apache-2.0 linking exception**. All upstream notices and third-party license acknowledgements are preserved below.
+
+> **Corresponding Source & APK Distribution Note (GPL-2.0 Â§3):** If prebuilt APKs are distributed for a release, the
+> Corresponding Source is the exact tagged commit of this repository together with the SHA-256-pinned upstream source
+> tarballs fetched by [`sip-pjsua2/native/build-pjsua2.sh`](sip-pjsua2/native/build-pjsua2.sh) (note: `build-pjsua2.sh`
+> pins `pjproject 2.17`, `OpenSSL 3.5.9`, and `libopus 1.6.1`). Public releases must never be signed with personal
+> private keys and must ship only clean, reproducible artifacts.
+
+---
+
+## Upstream third-party notices
 
 Voice SIP Agent is licensed under the GNU General Public License v2 or later with an Apache-2.0 linking
 exception.
