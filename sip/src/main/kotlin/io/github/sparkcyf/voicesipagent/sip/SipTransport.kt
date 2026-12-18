@@ -61,5 +61,14 @@ internal class SipTransport(
     fun close() {
         closed = true
         socket.close()
+        // Wait for the receive loop to unwind socket.receive(); on OpenJDK 15+ (DatagramChannelImpl),
+        // close() defers releasing the OS file descriptor until any blocked reader exits receive().
+        if (Thread.currentThread() !== thread) {
+            try {
+                thread.join(1000)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
     }
 }
